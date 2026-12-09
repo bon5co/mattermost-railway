@@ -1,10 +1,19 @@
 name: publish
-
+# Rolls ghcr.io/bon5co/mattermost-railway:12 to upstream's newest stable Mattermost 12.x.y.
+# Upstream publishes no `12` tag, so this job resolves the newest 12.x.y on Docker Hub every week
+# (and on every push), builds, and pushes `:12` and `:latest`. A new major (13) is not followed:
+# that needs a human read of its upgrade notes. Release candidates (12.x.y-rcN) and branch
+# builds (release-12*) are never picked.
 on:
+  schedule:
+    - cron: "0 3 * * 1"
   push:
-    branches: [main]
+    branches: [main, master]
   workflow_dispatch:
-
+env:
+  IMAGE: ghcr.io/bon5co/mattermost-railway
+  UPSTREAM: mattermost/mattermost-team-edition
+  LINE: "12"
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,6 +21,21 @@ jobs:
       contents: read
       packages: write
     steps:
+      - name: Resolve newest stable upstream ${{ env.LINE }}.x.y
+        id: up
+        run: |
+          set -euo pipefail
+          url="https://hub.docker.com/v2/repositories/${UPSTREAM}/tags?name=${LINE}.&page_size=100"
+          tags=""
+          while [ -n "$url" ] && [ "$url" != "null" ]; do
+            page=$(curl -fsS "$url")
+            tags="$tags $(echo "$page" | jq -r '.results[].name')"
+            url=$(echo "$page" | jq -r '.next')
+          done
+          newest=$(printf '%s\n' $tags | grep -E "^${LINE}\.[0-9]+\.[0-9]+$" | sort -V | tail -1)
+          [ -n "$newest" ] || { echo "no ${LINE}.x.y tag for ${UPSTREAM} on Docker Hub"; exit 1; }
+          echo "tag=$newest" >> "$GITHUB_OUTPUT"
+          echo "newest upstream: $newest"
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -24,6 +48,7 @@ jobs:
           context: .
           push: true
           platforms: linux/amd64
+          build-args: MATTERMOST_TAG=${{ steps.up.outputs.tag }}
           tags: |
-            ghcr.io/bon5co/mattermost-railway:11.10.0
-            ghcr.io/bon5co/mattermost-railway:latest
+            ${{ env.IMAGE }}:${{ env.LINE }}
+            ${{ env.IMAGE }}:latest

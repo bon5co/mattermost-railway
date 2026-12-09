@@ -4,7 +4,7 @@
 
 **Deploy on Railway:** [Mattermost template](https://railway.com/deploy/mattermost-or-just-updated-slack-alterna?referralCode=Z1xivh&utm_medium=integration&utm_source=template&utm_campaign=generic)
 
-Railway wrapper image for [Mattermost](https://mattermost.com) Team Edition 11.10.0.
+Railway wrapper image for [Mattermost](https://mattermost.com) Team Edition, rolling inside the 12 line.
 
 Upstream's image is fine as it stands; everything here exists because of how
 Railway runs it.
@@ -40,4 +40,6 @@ all — only the server binary and `mmctl`.
 | `MM_SQLSETTINGS_DATASOURCE` | yes | PostgreSQL connection string. |
 | `PORT` | no | Injected by Railway; defaults to 8065. |
 
-Published as `ghcr.io/bon5co/mattermost-railway:11.10.0`.
+Published as `ghcr.io/bon5co/mattermost-railway:12`, which a weekly build moves to upstream's newest
+stable 12.x.y (upstream publishes no `12` tag, so the build resolves it from Docker Hub; release
+candidates and branch builds are never picked). `:latest` follows the same build.
